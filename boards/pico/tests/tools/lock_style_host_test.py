@@ -62,6 +62,8 @@ static unsigned draws[4],fallback,presents,auths,font_begin,font_end,pause,resum
 static bool pin,draw_ok=true,transfer_ok=true,timeout,reader,boot_cache,cache_ok;
 static unsigned cached_style;
 static jmp_buf deep;
+// 锁屏前已保存当前位置与恢复检查点（app_lock_set_resume_ready），超时可进深睡。/ Position and resume checkpoint were saved before locking, so a timeout may deep-sleep.
+static bool s_lock_deep_ready;
 static const char *app_settings_wallpaper_path(void){return "/sdcard/wallpaper.jpg";}
 static uint8_t app_settings_lock_style(void){return style;}
 static void wallpaper_rotation_begin(void){}

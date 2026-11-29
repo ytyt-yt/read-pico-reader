@@ -105,6 +105,14 @@ static bool open_book(app_ctx_t *ctx,const char *path){
  return true;
 }
 '''
+if "TT_SPAN" in function("turn_page", BOOK):
+    unit += r'''
+#define TT_SPAN(label, expr) (expr)
+#define TT_STAMP(label) ((void)0)
+static unsigned s_back_turns, s_save_due_turns, s_dc_recover_pages;
+static bool s_save_due, s_reader_dc_recover;
+static bool app_settings_low_ghost(void){return false;}
+'''
 for name in ("comic_return", "comic_open_chapter", "current_toc_position", "comic_toc_title",
              "reader_return", "turn_page", "app_book_request_open", "app_book_request_comic"):
     unit += function(name, BOOK) + "\n"

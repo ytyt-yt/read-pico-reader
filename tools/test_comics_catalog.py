@@ -78,9 +78,16 @@ unit += re.search(r'typedef struct \{[^{}]*\} png_input_t;', source).group(0) + 
 for name in ("luminance", "scale_axis", "scale_map", "scale_next", "bilinear4", "book_cover_crop",
              "png_read_mem", "png_gray_rows"):
     unit += function(name, COVER) + "\n"
+unit += re.search(r"^#define COVER_DIR .*$", source, re.M)[0] + "\n"
 unit += source[source.index("#define COVER_CACHE_MAGIC"):source.index("static uint64_t cover_hash")]
-for name in ("cover_hash", "book_cover_source_fingerprint", "prepared_comic_cover", "cover_cache_identity", "cover_cache_key",
-             "cover_cache_read", "cover_cache_write", "book_cover_load_gray_impl", "book_cover_load_gray"):
+for name in ("cover_hash", "book_cover_source_fingerprint", "prepared_comic_cover", "cover_file_path",
+             "cover_dir_ready", "cover_legacy_open", "cover_cache_identity", "cover_cache_key",
+             "cover_cache_write", "cover_cache_read", "no_art_path", "no_art_known", "no_art_remember",
+             "cover_decode_budget", "book_cover_load_gray_impl", "book_cover_load_gray"):
+    if name == "no_art_path":
+        unit += source[source.index("#define NO_ART_MAGIC"):source.index("static bool no_art_path")]
+    if name == "cover_decode_budget":
+        unit += re.search(r"^#define COVER_DECODE_ROOM .*$", source, re.M)[0] + "\n"
     unit += function(name, COVER) + "\n"
     if METALIO and name == "cover_cache_key":
         unit += function("ram_key", COVER) + "\n"

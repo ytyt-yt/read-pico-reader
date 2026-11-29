@@ -24,13 +24,17 @@ unit = '#include <stdbool.h>\ntypedef struct {int x,y,width,height;} ModelRect;\
 base = base.replace('drive(area,true);', 'model_drive(area.x,area.y,area.width,area.height,true);')
 unit += base
 unit += r'''
+#define TT_STAMP(x) ((void)0)
+static bool s_reader_dc_recover;
+static unsigned s_dc_recover_pages;
+static enum EpdDrawError display_dc_recover_light(void *hl){(void)hl;return 0;}
 #define UI_LOCK_WIDTH 684
 #define UI_LOCK_HEIGHT 1216
 typedef int EpdWaveform;
 typedef struct {uint8_t *front_fb,*back_fb;} EpdiyHighlevelState;
 enum {READER_PANEL_TOUCH_SETTINGS=80,READER_PANEL_TOUCH_MORE};
 enum {EPD_ROT_PORTRAIT=1,EPD_ROT_INVERTED_LANDSCAPE,EPD_ROT_INVERTED_PORTRAIT};
-static bool s_rc_full_was_visible,s_shelf_key_paint_pending,s_txt_opening;
+static bool s_rc_full_was_visible,s_shelf_key_paint_pending,s_txt_opening,s_chapter_display_pending;
 static int64_t now_ms=1000,s_reader_footer_due_ms;
 static uint8_t front[684*1216/2],back[684*1216/2];
 static int fail_region=-1,attempts;
@@ -38,6 +42,7 @@ static bool rc_custom_modal(void){return false;}
 static const EpdWaveform *display_main_gray_waveform(void){return &E0470_WAVEFORM;}
 static const EpdWaveform *display_main_normal_waveform(void){return &E0470_WAVEFORM;}
 static const EpdWaveform *display_reader_soft_turn_waveform(void){return &E0470_SOFT_TEXTTURN_WAVEFORM;}
+static const EpdWaveform *display_reader_image_turn_waveform(void){return display_reader_soft_turn_waveform();}
 static const EpdWaveform *display_reader_gray8_turn_waveform(void){static const int wave=8;return &wave;}
 static bool app_settings_low_ghost(void){return false;}
 static const EpdWaveform *display_reader_white_push_waveform(void){static const int wave=9;return &wave;}
@@ -52,9 +57,11 @@ static unsigned pixel(const uint8_t *p,int x,int y){return(p[y*684/2+x/2]>>(4*(x
 static void put(uint8_t *p,int x,int y,unsigned v){unsigned shift=4*(x&1);p[y*684/2+x/2]=(p[y*684/2+x/2]&~(15u<<shift))|(v<<shift);}
 static void model_drive(int left,int top,int width,int height,bool full){
  EpdRect body=reader_area();
- // 无变化的信息栏不得参加正文的强制擦白；局刷需以物理back为起点。
- // Unchanged metadata must never enter body erasure; local updates start from physical back.
- if(full)assert((!top&&height==1216)||(top>=body.y&&top+height<=body.y+body.height));
+ // 水波纹与周期清理只擦正文；普通/快速翻页按fe154b3整屏一次擦白，信息栏白底同扫。局刷以物理back为起点。
+ // Ripple and cleanup erase only the body; ordinary/fast turns erase the whole panel in one pass
+ // (fe154b3) so the metadata whites sweep with it. Local updates start from physical back.
+ const bool whole=!left&&!top&&width==UI_LOCK_WIDTH&&height==UI_LOCK_HEIGHT;
+ if(full)assert((top>=body.y&&top+height<=body.y+body.height)||(whole&&s_reader_turn_pending&&!s_water_turn_pending&&!s_reader_cleanup));
  if(test_push_error)return;
  for(int y=top;y<top+height;++y)for(int x=left;x<left+width;++x)put(back,x,y,pixel(front,x,y));
 }

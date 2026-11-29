@@ -16,3 +16,5 @@ enum EpdDrawError epd_hl_update_area_full(EpdiyHighlevelState*, enum EpdDrawMode
 
 enum EpdDrawError epd_hl_update_area_padded(EpdiyHighlevelState*, enum EpdDrawMode, int, EpdRect, int, int);
 enum EpdDrawError epd_hl_update_area_strict(EpdiyHighlevelState*, enum EpdDrawMode, int, EpdRect, bool);
+
+enum EpdDrawError epd_hl_update_area_padded(EpdiyHighlevelState*, enum EpdDrawMode, int, EpdRect, int, int);

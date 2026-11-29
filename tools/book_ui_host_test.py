@@ -122,7 +122,6 @@ static bool s_recent_sort,s_sort_menu;
 static int s_import_leaf;
 static unsigned s_cover_generation;
 static void book_cover_jobs_cancel(unsigned generation){(void)generation;}
-static void refresh_chapter_lead(void){}
 static bool s_import_candidates,s_manage_books;
 static bool s_shelf_key_mode,s_shelf_key_paint_pending;
 static int s_shelf_key_delta,s_shelf_key_pressed;
@@ -238,7 +237,7 @@ static pending_progress_t* s_pending;
 typedef struct delete_retry {shelf_entry_t entry;struct delete_retry* next;} delete_retry_t;
 static delete_retry_t* s_delete_retries;
 static char s_latest_path[288],test_last_path[288];
-static bool s_save_failed;
+static bool s_save_failed, s_chapter_display_pending;
 static char s_path[288],s_requested_open[288];
 static bool s_shelf_open_queued;
 static bool app_book_request_open(const char *p){return snprintf(s_requested_open,sizeof(s_requested_open),"%s",p)>0;}
@@ -248,7 +247,11 @@ static bool app_settings_reader_default_fullscreen(void){return false;}
 static bool app_settings_set_reader_default_fullscreen(bool on){(void)on;return true;}
 static int test_open_calls;
 static char* s_text;
-static int s_unsaved,s_px=48,s_margin=36,s_line_spacing=130;
+static bool s_reader_dc_recover,s_save_due;static unsigned s_dc_recover_pages,s_save_due_turns;
+#define TT_SPAN(label, expr) (expr)
+#define TT_STAMP(label) ((void)0)
+static void reader_keep_free(void){}
+static int s_unsaved,s_px=48,s_margin=36,s_margin_y,s_line_spacing=130;
 static uint32_t s_file_size=1000;
 static size_t s_chapter,s_page;
 static bool s_book_fonts_applied;
@@ -294,7 +297,7 @@ static void ttf_font_scan(void){}
 static reader_panel_t s_reader_panel;
 static int s_reader_slider=-1;
 static bool s_reader_slider_endpoint;
-static int s_reader_preview_px,s_reader_preview_margin,s_reader_preview_line,s_reader_preview_para,s_reader_preview_tracking;
+static int s_reader_preview_px,s_reader_preview_margin,s_reader_preview_margin_y,s_reader_preview_line,s_reader_preview_para,s_reader_preview_tracking;
 static bool s_requested_manage,s_bulk_selecting,s_bulk_grid;
 static int s_presented_view;
 static uint8_t* s_editor_cover;
@@ -355,6 +358,7 @@ static void app_settings_set_reader_power_turn(bool on){test_power_turn=on;}
 static void app_settings_set_reader_immersive(bool on){test_reader_immersive=on;}
 static void app_settings_set_reader_hold_refresh(bool on){test_hold_refresh=on;}
 static void app_settings_set_reader_hide_images(bool on){test_hide_images=on;}
+static bool s_reader_image_exit_pending;
 static bool s_reader_footer_pending,s_reader_image_refresh_pending,s_water_turn_pending;
 static int s_turns;
 static bool s_bookmark_edit,s_bookmark_delete_confirm,s_bookmark_delete_error;
@@ -366,6 +370,7 @@ static void* s_prep_task,*s_prep_done,*s_draw_lock,*s_next_fb;
 static void ensure_prep(void){}
 static int app_settings_book_px(void){return 48;}
 static int test_saved_margin=36;
+static int app_settings_book_margin_y(void){return s_margin_y;}
 static int app_settings_book_margin(void){return test_saved_margin;}
 static void app_settings_set_book_px(uint8_t px){assert(px==48);}
 static void app_settings_set_book_margin(uint8_t margin){test_saved_margin=margin;}
@@ -500,7 +505,10 @@ for name in ('ui_shelf_rows','ui_shelf_row'):
 unit += function("set_reader_view") + "\n"
 unit += function("ble_pt_action_for_usage", source.parents[2] / "components/ble_page_turner/src/ble_page_turner.c") + "\n"
 unit+='static bool s_background_index_scan,s_shelf_scan_cancelled,s_shelf_scan_yield_to_touch;\nstatic int shelf_order_mode(void);static bool shelf_order_desc(void);\n'
-unit+='static bool shelf_scan_interrupted(app_ctx_t*c){(void)c;return false;}\nstatic bool shelf_waiting_for_index(void){return s_scan_pending;}\n'
+unit += "static bool test_touch_pending;\nstatic bool app_touch_input_pending(app_ctx_t *ctx){(void)ctx;return test_touch_pending;}\n"
+unit += function("shelf_scan_interrupted")+"\n"
+unit += function("shelf_waiting_for_index")+"\n"
+unit += "static void refresh_chapter_lead(void){}\n"
 unit+='bool book_weread_cover_metadata(const char*p,char*t,size_t n,char*a,size_t z){(void)p;(void)t;(void)n;(void)a;(void)z;return false;}\n'
 unit+='enum{COVER_LOOKUP=90};static app_desc_t app_device_settings;static bool s_rc_double_pending;\n'
 unit+='static void app_device_settings_request_shelf_style(void){}\nstatic void app_book_ticket_sample(int64_t t,bool v){(void)t;(void)v;}\n'
@@ -546,7 +554,8 @@ static app_redraw_t library_restart_import(app_ctx_t *ctx){(void)ctx;s_library_s
 static app_redraw_t library_setup_action(app_ctx_t *ctx,int x,int y){(void)ctx;(void)x;(void)y;return APP_REDRAW_PAGE;}
 const app_desc_t app_files={0};
 static bool app_files_request_book_action(const char *p,bool move){(void)p;(void)move;return true;}
-static bool app_settings_try_book_layout(uint8_t px,uint8_t margin,int line,int para){
+static bool app_settings_try_book_layout(uint8_t px,uint8_t margin,int line,int para,uint8_t margin_y){
+    (void)margin_y;
  app_settings_set_book_px(px);app_settings_set_book_margin(margin);app_settings_set_book_line_spacing(line);app_settings_set_book_paragraph_spacing(para);return true;
 }
 enum {BOOK_IMPORT_NONE,BOOK_IMPORT_EXPLICIT,BOOK_IMPORT_COVERED};
@@ -567,11 +576,12 @@ static void library_scan_again(app_ctx_t *ctx){ctx->leaf=0;s_scan_pending=true;}
 static void library_page_selection(app_ctx_t *ctx,bool selected);
 static void library_filter_loaded(app_ctx_t *ctx){(void)ctx;}
 """
-for name in ("reader_images_hidden", "inline_ink_gray", "reader_margin_width", "reader_margin_levels", "reader_margin_level_for", "reader_margin_for_level", "slider_index", "reader_margin_input", "reader_area", "reader_fullscreen_progress_area", "body_rect_for_tracking", "body_rect", "progress_rect", "copy_text", "queue_shelf_open", "cancel_shelf_open", "reader_footer_strip_number", "favorite_key", "favorite_read_handle", "shelf_hidden_key", "shelf_hidden_read_handle", "shelf_hidden_load", "shelf_hidden_save", "shelf_display_style", "shelf_rows", "row_rect", "shelf_category_add", "shelf_category_init", "shelf_category_matches", "shelf_category_remember", "shelf_category_restore", "shelf_categories_recount", "shelf_matches", "compare_books", "sort_shelf", "shelf_reserve", "delete_retry_find", "delete_retry_reserve", "delete_retry_discard", "scan_shelf_dir", "shelf_cbz_in_books", "shelf_backfill_visit", "shelf_library_visit", "shelf_backfill_read_books", "shelf_progress_load", "scan_shelf", "refresh_cached_progress",
+for name in ("reader_images_hidden", "inline_ink_gray", "reader_margin_width", "reader_margin_levels", "reader_margin_level_for", "reader_margin_for_level", "slider_index", "reader_margin_input", "reader_area", "reader_fullscreen_progress_area", "body_rect_for_tracking", "body_rect", "progress_rect", "copy_text", "queue_shelf_open", "cancel_shelf_open", "reader_footer_strip_number", "favorite_key", "favorite_read_handle", "shelf_hidden_key", "shelf_hidden_read_handle", "shelf_hidden_load", "shelf_hidden_save", "shelf_display_style", "shelf_rows", "row_rect", "shelf_category_add", "shelf_category_init", "shelf_category_matches", "shelf_category_remember", "shelf_category_restore", "shelf_categories_recount", "shelf_search_match", "shelf_matches", "compare_books", "sort_shelf", "shelf_reserve", "delete_retry_find", "delete_retry_reserve", "delete_retry_discard", "scan_shelf_dir", "shelf_cbz_in_books", "shelf_backfill_visit", "shelf_library_visit", "shelf_backfill_read_books", "shelf_progress_load", "scan_shelf", "refresh_cached_progress",
              "pending_find", "pending_reserve", "pending_restore", "pending_discard", "pending_mark_latest", "pending_drop_invalidated", "pending_flush", "reader_page_offset", "reader_saved_offset", "save_progress", "retry_progress", "layout_name", "manage_panel", "manage_rect", "batch_rect", "manage_back_rect", "shelf_manage_rect", "shelf_sort_rect", "shelf_pager_group_rect", "shelf_search_rect", "shelf_search_clear_rect", "bulk_filter_rect", "bulk_nav_rect", "bulk_nav_hit", "bulk_sort_rect", "shelf_sort_menu_rect", "shelf_order_mode", "shelf_order_desc", "shelf_order_apply", "leaves", "selected_count", "clear_selection", "toggle_selection", "bookmark_compact", "search_begin", "refresh_search_matches", "search_finish", "shelf_search_clear", "refresh_capacity", "manage_apply", "manage_action", "batch_apply", "batch_action", "bulk_return_shelf", "bulk_turn_page", "bulk_finish", "bulk_select_row", "bulk_action", "bulk_control_at", "menu_handle_enabled", "reader_manual_refresh", "apply_reader_option", "reader_return", "reader_key_action", "import_finish", "shelf_sort_gesture", "on_key", "on_key_long", "draw_wrapped_name", "open_requested_book", "on_enter", "book_on_exit"):
     unit += function(name) + "\n"
 for name in ("library_remove_selected", "library_page_selection"):
     unit += function(name, source.parent / "book_library_ui.inc") + "\n"
+unit += "static void shelf_join_quick_covers(app_ctx_t *ctx){(void)ctx;}\n"
 for name in ("book_remote_direction", "shelf_turn_page", "shelf_page_arrow_rect", "reader_swipe_direction"):
     unit += function(name) + "\n"
 unit += "static unsigned app_settings_system_font_size(void){return 100;}\n"
@@ -627,9 +637,13 @@ int main(void) {
     remote_ctx.leaf=2;
     assert(shelf_turn_page(&remote_ctx,1)==APP_REDRAW_NONE&&remote_ctx.leaf==2);
     assert(shelf_turn_page(&remote_ctx,-1)==APP_REDRAW_AREA&&remote_ctx.leaf==1);
+    // d7b45d1起书架已有书时后台核对不挡翻页，只有空书架才等索引。
+    // Since d7b45d1 a background check no longer blocks paging once books are shown; only an empty shelf waits.
     s_scan_pending=true;
+    assert(shelf_turn_page(&remote_ctx,1)==APP_REDRAW_AREA&&remote_ctx.leaf==2);
+    remote_ctx.leaf=1;s_visible_count=0;assert(shelf_waiting_for_index());
     assert(shelf_turn_page(&remote_ctx,1)==APP_REDRAW_NONE&&remote_ctx.leaf==1);
-    s_scan_pending=false;s_view=MANAGE;
+    s_visible_count=27;s_scan_pending=false;s_view=MANAGE;
     assert(shelf_turn_page(&remote_ctx,1)==APP_REDRAW_NONE);
     EpdRect left=shelf_page_arrow_rect(-1),right=shelf_page_arrow_rect(1);
     assert(left.y==right.y&&left.y+left.height<=UI_BAR_TOP);
@@ -670,12 +684,12 @@ int main(void) {
     for(int margin=0;margin<=48;margin+=6){
         s_margin=margin==0?48:0;test_saved_margin=s_margin;s_px=48;s_page=2;
         int before=test_reflows;
-        assert(apply_reader_layout(&margin_ctx,48,margin,130,50)==APP_REDRAW_PAGE);
+        assert(apply_reader_layout(&margin_ctx,48,margin,130,50, s_margin_y)==APP_REDRAW_PAGE);
         assert(s_margin==margin&&test_saved_margin==margin&&test_reflows==before+1&&s_page==2);
         assert(test_reflow_rect.width==reader_margin_width(margin,48,0));
     }
-    assert(apply_reader_layout(&margin_ctx,48,-1,130,50)==APP_REDRAW_NONE);
-    assert(apply_reader_layout(&margin_ctx,48,49,130,50)==APP_REDRAW_NONE);
+    assert(apply_reader_layout(&margin_ctx,48,-1,130,50, s_margin_y)==APP_REDRAW_NONE);
+    assert(apply_reader_layout(&margin_ctx,48,49,130,50, s_margin_y)==APP_REDRAW_NONE);
     s_margin=test_saved_margin=24;s_reader_slider_endpoint=false;
     reader_slider_begin(1,40);assert(s_reader_slider_endpoint&&s_reader_preview_margin==18);
     assert(reader_slider_commit(&margin_ctx)==APP_REDRAW_PAGE&&s_margin==18&&test_saved_margin==18);
@@ -685,8 +699,13 @@ int main(void) {
     assert(reader_slider_commit(&margin_ctx)==APP_REDRAW_PAGE&&s_margin==0&&test_saved_margin==0);
     assert(body_rect().width==reader_margin_width(0,48,0));
     s_margin=test_saved_margin=24;test_reflow_failures=1;
-    assert(apply_reader_layout(&margin_ctx,48,0,130,50)==APP_REDRAW_NONE);
+    assert(apply_reader_layout(&margin_ctx,48,0,130,50, s_margin_y)==APP_REDRAW_NONE);
     assert(s_margin==24&&test_saved_margin==24&&!test_draw_locked);
+    s_margin_y=0;s_margin=24;
+    reader_slider_begin(5,645);assert(s_reader_preview_margin_y==6);
+    assert(reader_slider_commit(&margin_ctx)==APP_REDRAW_PAGE&&s_margin_y==6&&s_margin==24);
+    EpdRect inset_body=body_rect();assert(inset_body.x==24&&inset_body.y==90);
+    s_margin_y=0;
     s_margin=test_saved_margin=36;s_page=0;test_reflows=0;
     reader_bookmarks_t marks={.count=6};
     for(unsigned i=0;i<marks.count;++i)marks.entries[i].byte_off=(i+1)*100;
@@ -738,7 +757,19 @@ int main(void) {
     snprintf(test_roots[0].path,sizeof(test_roots[0].path),"/tmp/book-ui-%d",(int)getpid());
     assert(mkdir(test_roots[0].path,0700)==0);
     for(int i=0;i<65;i++){char path[340];snprintf(path,sizeof(path),"%s/book%03d.txt",test_roots[0].path,i);FILE* f=fopen(path,"w");assert(f);fputs("x",f);fclose(f);}
-    app_ctx_t ctx={0};scan_shelf(&ctx);
+    app_ctx_t ctx={0};
+    // 空闲目录预热首项前也让出输入；前台复用遇到中断时保留旧列表。
+    // Idle catalog warming yields even before the first entry; foreground reuse retains its old list.
+    s_view=SHELF;s_background_index_scan=true;test_touch_pending=true;
+    scan_shelf(&ctx);assert(!s_count&&!s_visible_count&&s_scan_pending);
+    s_background_index_scan=false;test_touch_pending=false;scan_shelf(&ctx);
+    shelf_entry_t *visible_before=s_shelf;int count_before=s_count;
+    test_touch_pending=true;scan_shelf(&ctx);
+    assert(s_shelf==visible_before&&s_count==count_before&&s_visible_count==count_before&&s_scan_pending);
+    assert(!shelf_waiting_for_index());
+    s_shelf_scan_cancelled=false;s_shelf_scan_yield_to_touch=false;s_scan_pending=false;
+    test_touch_pending=false;
+
     assert(s_count==65&&s_visible_count==65&&s_shelf_capacity>=65);
     assert(test_batch_calls==2&&test_single_calls==0);
     test_batch_calls=test_single_calls=0;test_oom=true;
@@ -799,6 +830,9 @@ int main(void) {
     ++test_progress_revision;refresh_cached_progress(&ctx);assert(s_count==66);
     // 六个按钮可命中；取消不写入，失败可重试，移出不删除文件或修改进度。
     // All six buttons respond; cancellation is safe and failed removal retries without data loss.
+    // 55b9d26起移出书架是一次书库事务（不再逐本写隐藏表）：取消不写入，提交失败保留选择，文件与进度保留。
+    // Since 55b9d26 removal is one library transaction (no per-book hidden records): cancellation writes
+    // nothing, a failed commit keeps the selection, and files and progress stay.
     s_view=BULK;s_bulk_selecting=true;clear_selection();toggle_selection(0);
     EpdRect unshelf= batch_rect(4);int removal_delete_calls=test_delete_calls;
     bulk_action(&ctx,unshelf.x+1,unshelf.y+1);
@@ -1102,6 +1136,8 @@ int main(void) {
     puts("book_ui_host_test: PASS");
 }
 '''
+# clang不认GCC的optimize属性。/ clang rejects GCC's optimize attribute.
+unit=unit.replace('__attribute__((optimize("Os"))) ','')
 with tempfile.TemporaryDirectory() as tmp:
     c = Path(tmp) / "test.c"
     exe = Path(tmp) / "test"

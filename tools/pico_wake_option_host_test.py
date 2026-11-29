@@ -104,6 +104,11 @@ int main(void){
  s_page=SETTINGS_MAIN;
  assert(setting_tap(300,top+SETTINGS_ROW_H-scroll,scroll)==APP_REDRAW_PAGE&&s_page==SETTINGS_POWER_SLEEP&&s_wake_presses==1);
  assert(setting_tap(300,UI_NAV_TOP,0)==APP_REDRAW_NONE);
+ lowghost=true;
+ const int low_row=SETTINGS_DISPLAY_Y+8*SETTINGS_ROW_H;
+ assert(setting_tap(300,low_row-scroll,scroll)==APP_REDRAW_PAGE&&!lowghost&&!s_lowghost_dialog);
+ assert(setting_tap(300,low_row-scroll,scroll)==APP_REDRAW_PAGE&&!lowghost&&s_lowghost_dialog);
+ s_page=SETTINGS_MAIN;
  for(unsigned resume=0;resume<2;++resume)for(unsigned password=0;password<2;++password)
  for(unsigned key=0;key<2;++key)for(unsigned count=1;count<=2;++count){
   s_wake_presses=count;pin=password;boot_press=key;late_press=false;gate=ready=held=rearms=0;

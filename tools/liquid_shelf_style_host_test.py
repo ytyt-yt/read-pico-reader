@@ -92,15 +92,28 @@ static int ui_content_width(void){return 612;}
 '''
 unit+='\n'.join(line for line in (root/'main/ui/ui_book_manage_layout.h').read_text().splitlines() if not line.startswith(('#include','#pragma')))+'\n'
 unit+='static bool s_bulk_grid;\n'
-unit += function('ui_shelf_row',root/'main/ui/ui_shelf.c')+'\n'
+# 书架行布局引用导入候选；设置手势经拖动跟手与完成回调返回。拖动跟手另有测试，这里让它不接管。
+# Shelf rows consult import candidates; settings gestures go through drag tracking and the finish callback.
+# Drag tracking has its own tests, so it declines here.
+unit += r'''
+static bool s_import_candidates;
+typedef struct {bool request_return;} app_ctx_t;
+static app_ctx_t s_ctx_storage;
+static app_ctx_t *const ctx=&s_ctx_storage;
+static bool s_shelf_style_from_manage;
+static char s_notice[64];
+static void app_book_return_from_shelf_style(void){}
+typedef struct {bool tracking;int origin_offset,origin_y;} settings_drag_t;
+static settings_drag_t s_list_drag;
+static bool settings_drag_gesture(app_ctx_t *c,const ui_gesture_event_t *ev,int *offset,int limit,app_redraw_t *motion){
+ (void)c;(void)ev;(void)offset;(void)limit;(void)motion;return false;}
+'''
+unit += function('shelf_style_finish', source) + '\n'
 for name in ('shelf_rows','row_rect','shelf_cover_image'):
     unit += function(name,root/'main/apps/app_book.c')+'\n'
 unit += catalog + '\n' + count + '\n' + function('draw_style_thumbnail', source) + '\n'
 unit += 'static void paint(uint8_t *fb){' + render + '}\n'
 unit += function('scroll_gesture', source) + '\n'
-unit += 'static app_redraw_t shelf_style_finish(void*ctx){(void)ctx;s_page=SETTINGS_MAIN;return APP_REDRAW_PAGE;}\n'
-unit += 'static char s_notice[128];static void *ctx;static struct{bool tracking;int origin_offset,origin_y;}s_list_drag;\n'
-unit += 'static bool settings_drag_gesture(void*c,const ui_gesture_event_t*e,int*o,int limit,app_redraw_t*r){(void)c;(void)e;(void)o;(void)limit;(void)r;return false;}\n'
 unit += 'static app_redraw_t scroll_event(const ui_gesture_event_t *ev){' + scroll + 'return APP_REDRAW_NONE;}\n'
 unit += 'static app_redraw_t tap(int x,int y){ui_gesture_event_t e={.type=UI_GESTURE_TAP,.x0=x,.y0=y};const ui_gesture_event_t *ev=&e;' + choose + 'return APP_REDRAW_NONE;}\n'
 unit += r'''

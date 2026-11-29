@@ -8,6 +8,7 @@
 #include <string.h>
 #include "display_reader_waveform.h"
 #include "e0470_epaper_waveform.h"
+#include "settings.h"
 
 static bool low_ghost=true;
 bool app_settings_low_ghost(void){return low_ghost;}
@@ -128,16 +129,16 @@ int main(void) {
     }
     assert(held==16&&edge_runs>=10);
     puts("PASS: legacy text helper holds all16 unchanged grays and reduces at least ten gray-edge dark runs; targets and37 phases unchanged");
-    // 普通翻页柔和档：厂商 GL16 原序，等灰全保持；厂商定稿保持之后补十二相整屏擦白，
+    // 普通翻页柔和档：厂商 GL16 原序，保留同灰重推；厂商定稿保持之后补两相整屏擦白，
     // 再补四相重推黑，抵消整屏白推对黑字的冲淡。
-    // Soft ordinary turn: vendor GL16 phases, every equal pair held, twelve whole-panel white
+    // Soft ordinary turn: vendor GL16 phases, equal-gray re-drive, two whole-panel white
     // phases plus four black re-drive phases after the vendor settle holds.
     const EpdWaveform* soft_turn = display_reader_soft_turn_waveform();
     assert(soft_turn == display_reader_soft_turn_waveform() && soft_turn != &E0470_WAVEFORM);
     const EpdWaveformPhases* st = e0470_waveform_phases(soft_turn, MODE_GL16);
     const EpdWaveformPhases* vendor = e0470_waveform_phases(&E0470_WAVEFORM, MODE_GL16);
     assert(vendor && st && !st->phase_times && !vendor->phase_times);
-    assert(st->phases == vendor->phases + 16);
+    assert(st->phases == vendor->phases + 6);
     const int drive = vendor->phases - 3;
     unsigned equal_gray_refreshes = 0;
     for (int from = 0; from < 16; ++from)
@@ -153,12 +154,12 @@ int main(void) {
                 if (to == from && a != 0) ++equal_gray_refreshes;
             }
     assert(equal_gray_refreshes > 0);
-    for (int f = vendor->phases; f < vendor->phases + 12; ++f)
+    for (int f = vendor->phases; f < vendor->phases + 2; ++f)
         for (int from = 0; from < 16; ++from)
             for (int to = 0; to < 16; ++to)
                 assert(e0470_phase_action(st, f, to, from) ==
                        (to == 15 ? 2 : 0));
-    for (int f = vendor->phases + 12; f < vendor->phases + 16; ++f)
+    for (int f = vendor->phases + 2; f < vendor->phases + 6; ++f)
         for (int from = 0; from < 16; ++from)
             for (int to = 0; to < 16; ++to)
                 assert(e0470_phase_action(st, f, to, from) ==
@@ -170,7 +171,17 @@ int main(void) {
                        e0470_phase_action(vendor, drive + i, to, from));
                 assert(e0470_phase_action(st, drive + i, to, from) == 0);
             }
-    puts("PASS: soft ordinary turn keeps vendor sequences and equal-gray refresh, drops only black-on-black erase phases, inserts twelve whole-white phases and four black re-drive phases after the vendor settle holds");
+    puts("PASS: soft ordinary turn keeps vendor sequences and equal-gray refresh, drops only black-on-black erase phases, inserts two whole-white phases and four black re-drive phases after the vendor settle holds");
+    const EpdWaveformPhases* image = e0470_waveform_phases(display_reader_image_turn_waveform(), MODE_GL16);
+    assert(image && image->phases == vendor->phases + 16);
+    for (int from = 0; from < 16; ++from)
+        for (int to = 0; to < 16; ++to) {
+            for (int f = 0; f < vendor->phases; ++f)
+                assert(e0470_phase_action(image, f, to, from) == e0470_phase_action(st, f, to, from));
+            for (int f = vendor->phases; f < image->phases; ++f)
+                assert(e0470_phase_action(image, f, to, from) ==
+                    (f < vendor->phases + 12 ? (to == 15 ? 2 : 0) : (to == 0 ? 1 : 0)));
+        }
     {
     const EpdWaveform* water_wave=display_reader_water_waveform();
     const EpdWaveformPhases* water=e0470_waveform_phases(water_wave,MODE_GL16);
@@ -234,6 +245,7 @@ int main(void) {
     }
     low_ghost=false;
     assert(e0470_waveform_phases(display_reader_soft_turn_waveform(),MODE_GL16)->phases==vendor->phases);
+    assert(e0470_waveform_phases(display_reader_image_turn_waveform(),MODE_GL16)->phases==vendor->phases);
     assert(display_reader_water_waveform()==display_reader_text_waveform());
     return 0;
 }

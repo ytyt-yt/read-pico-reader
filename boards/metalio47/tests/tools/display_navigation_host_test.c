@@ -9,6 +9,7 @@
 #include "display.h"
 #include "app_config.h"
 #include "settings.h"
+#include "display_reader_waveform.h"
 #include "ui/ui_nav_layout.h"
 #include "ui/ui_image_dither.h"
 
@@ -235,16 +236,14 @@ enum EpdDrawError epd_hl_update_screen_full(EpdiyHighlevelState* state, enum Epd
 enum EpdDrawError epd_hl_update_area(EpdiyHighlevelState* state, enum EpdDrawMode mode, int temperature, EpdRect area) {
     assert(temperature == 25); return draw(state, mode, false, &area);
 }
+enum EpdDrawError epd_hl_update_area_padded(EpdiyHighlevelState *hl,enum EpdDrawMode mode,int temp,EpdRect area,int x,int y){
+    assert(x==1&&y==1);return epd_hl_update_area(hl,mode,temp,area);
+}
 enum EpdDrawError epd_hl_update_area_diff_exact(EpdiyHighlevelState* state, enum EpdDrawMode mode, int temperature, EpdRect area) {
     return epd_hl_update_area(state, mode, temperature, area);
 }
 enum EpdDrawError epd_hl_update_area_full_exact(EpdiyHighlevelState *h, enum EpdDrawMode m, int t, EpdRect a){
     return epd_hl_update_area_full(h,m,t,a);
-}
-enum EpdDrawError epd_hl_update_area_padded(EpdiyHighlevelState *state, enum EpdDrawMode mode,
-        int temperature, EpdRect area, int rows, int cols) {
-    assert(rows == 1 && cols == 1);
-    return epd_hl_update_area(state, mode, temperature, area);
 }
 enum EpdDrawError epd_hl_update_area_full(EpdiyHighlevelState* state, enum EpdDrawMode mode, int temperature, EpdRect area) {
     assert(temperature == 25); return draw(state, mode, true, &area);

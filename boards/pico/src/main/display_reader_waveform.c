@@ -68,7 +68,10 @@ const EpdWaveform* display_reader_text_waveform(void) {
     return &s_waveform;
 }
 
-#define READER_SOFT_TURN_SETTLE_EXTRA 12
+// 用户2026-11-24：每页只推 2 相白，15 页累计 30 相，正好由一次 30 相净负偏置的轻量 DC 恢复抵消。
+// User2026-11-24: two white phases per turn, so fifteen turns accumulate thirty frames, cancelled
+// by one light DC-recovery pass with thirty frames of net negative bias.
+#define READER_SOFT_TURN_SETTLE_EXTRA 2
 #define READER_SOFT_TURN_BLACK_EXTRA 4
 #define READER_SOFT_TURN_HOLD_PHASES 3
 static uint8_t s_soft_data[64][16][4];
@@ -91,19 +94,10 @@ static void set_action_in(uint8_t (*data)[16][4], int phase, int to, int from, i
     );
 }
 
-// 官方阅读翻页时序：整块全像素走厂商 GL16（右对齐、擦除+饱和+灰阶尾+定稿保持）。
-// 改动：等值“黑→黑”去掉擦白相只保留压黑相；并在厂商 3 相定稿保持之后追加 12 相
-// “全屏擦白”（三轮，所有目标为白的像素，含本来也白的空白区），翻页后白底擦得更狠；
-// 擦白之后再加 4 相“重推黑”（所有目标为黑的像素），抵消整屏白推对黑字的冲淡；
-// 其余所有迁移（灰阶、变黑、变白）完全按厂商原序列。
-// Official reader turn timing: full-pixel vendor GL16. Equal black-on-black drops the erase
-// phases and keeps the darken phases; twelve extra white phases (three full erase rounds) are
-// appended after the vendor's three settle holds so every white target (including already-white
-// blanks) is erased harder after a page turn, then four extra black re-drive phases darken every
-// black target to compensate for the whole-panel white push. All other transitions stay
-// vendor-original.
-// 上面的构造抽成通用函数，供普通翻页（GL16 37 相）与快速灰阶（GRAY8 30 相）共用；普通翻页输出逐相不变。
-// The construction above, shared by ordinary (GL16 37) and fast-gray (GRAY8 30) turns; ordinary output is unchanged phase for phase.
+// 源 GL16 序列保留灰阶及定稿保持；仅从黑到黑的迁移移除擦白相。
+// 低残影普通文字翻页追加两相推白，图文翻页追加十二相，两者再补四相推黑。
+// Keep the source GL16 gray transitions and settle holds, omitting erase only for black-to-black.
+// Low-ghost text and image profiles append two and twelve white phases respectively, then four black phases.
 static bool build_turn_phases(const EpdWaveformPhases* gl, int extra, int black,
                               uint8_t (*data)[16][4], EpdWaveformPhases* out) {
     if (!gl || !gl->luts || gl->phase_times || gl->phases + extra + black > 64) return false;
@@ -150,6 +144,40 @@ const EpdWaveform* display_reader_soft_turn_waveform(void) {
     s_soft_low = low;
     s_soft_ready = true;
     return &s_soft_waveform;
+}
+
+// 插图页翻页：图片的浅色/白底需要比正文更强的擦白，否则上一页会残留在插图上。
+// 低残影开启时恢复原来的 12 相整屏擦白，关闭时不加额外相——与旧的图片页行为一致。
+// Image-page turns: illustrations need the stronger white push the text path dropped, otherwise
+// the previous page stays on the illustration. Low-ghost restores the original twelve whole-panel
+// erase phases and off adds none, matching the previous image behaviour.
+#define READER_IMAGE_TURN_SETTLE_EXTRA 12
+static uint8_t s_image_turn_data[64][16][4];
+static EpdWaveformPhases s_image_turn_phases = {
+    48, (const uint8_t*)s_image_turn_data, NULL
+};
+static const EpdWaveformPhases* s_image_turn_ranges[] = {&s_image_turn_phases};
+static const EpdWaveformMode s_image_turn_mode = {MODE_GL16, 1, s_image_turn_ranges};
+static const EpdWaveformMode* s_image_turn_modes[] = {&s_image_turn_mode};
+static EpdWaveform s_image_turn_waveform = {
+    .num_modes = 1, .num_temp_ranges = 1, .mode_data = s_image_turn_modes
+};
+static bool s_image_turn_ready;
+static bool s_image_turn_low;
+
+const EpdWaveform* display_reader_image_turn_waveform(void) {
+    const bool low = app_settings_low_ghost();
+    if (s_image_turn_ready && s_image_turn_low == low) return &s_image_turn_waveform;
+    s_image_turn_ready = false;
+    if (!build_turn_phases(e0470_waveform_phases(&E0470_WAVEFORM, MODE_GL16),
+                           low ? READER_IMAGE_TURN_SETTLE_EXTRA : 0,
+                           low ? READER_SOFT_TURN_BLACK_EXTRA : 0,
+                           s_image_turn_data, &s_image_turn_phases))
+        return &E0470_WAVEFORM;
+    s_image_turn_waveform.temp_intervals = E0470_WAVEFORM.temp_intervals;
+    s_image_turn_low = low;
+    s_image_turn_ready = true;
+    return &s_image_turn_waveform;
 }
 
 // 快速灰阶翻页：用官方 GRAY8 的 GL16（30 相，8 级可分辨灰）代替默认 GL16（37 相），同样去掉“黑→黑”的擦白。

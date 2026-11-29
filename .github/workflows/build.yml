@@ -99,6 +99,10 @@ jobs:
         shell: bash
         working-directory: build/host/pico
         run: |
+          python3 tools/pico_reader_cache_host_test.py
+          python3 tools/pico_chapter_preload_host_test.py
+          python3 tools/cover_legacy_sweep_host_test.py
+          python3 tools/pico_pclk_safe_host_test.py
           bash tools/run_water_turn_host_test.sh
           bash tools/run_display_host_test.sh
           bash tools/run_display_navigation_tests.sh
@@ -132,6 +136,7 @@ jobs:
           python3 tools/test_book_toc.py
           node tools/flasher_integrity_host_test.cjs
           node tools/metalio_direct_install_host_test.cjs
+          node tools/pico_flash_host_test.cjs
           python3 tools/vertical_punctuation_host_test.py
           python3 tools/vertical_number_host_test.py
 

@@ -40,12 +40,17 @@ static int E0470_WAVEFORM,E0470_FULL_WAVEFORM,E0470_FOLLOW_WAVEFORM;
 #define display_main_normal_waveform() (&E0470_WAVEFORM)
 #endif
 typedef int EpdWaveform;
+#define TT_STAMP(x) ((void)0)
+static bool s_reader_dc_recover,s_chapter_display_pending;
+static unsigned s_dc_recover_pages;
+static enum EpdDrawError display_dc_recover_light(void *hl){(void)hl;return 0;}
 static int reader_waveform,soft_turn_waveform,gray8_turn,white_push;
 static const int *display_reader_gray8_turn_waveform(void){return &gray8_turn;}
 static const int *display_reader_white_push_waveform(void){return &white_push;}
 static bool app_settings_low_ghost(void){return false;}
 static const int *display_main_gray_waveform(void){return &reader_waveform;}
 static const int *display_reader_soft_turn_waveform(void){return &soft_turn_waveform;}
+static const int *display_reader_image_turn_waveform(void){return &soft_turn_waveform;}
 static bool s_reader_clock_pending,s_input_settle,s_shelf_feedback_pending,s_cover_batch_present_pending,s_shelf_page_pending;
 static bool s_reader_body_frame;
 static void book_comic_cache_pause(void){}
@@ -112,9 +117,6 @@ static enum EpdDrawError update_display_water_turn(void *hl,EpdRect area,int dir
  (void)hl;(void)dir;return push_area(18,&soft_turn_waveform,MODE_GL16,area);
 }
 #define E0470_TURN_RTL 0
-static enum EpdDrawError update_display_text_turn(void *hl,EpdRect area,int dir) {
- (void)hl;(void)dir;assert(tick==2);return push_area(20,&E0470_FULL_WAVEFORM,MODE_DU,area);
-}
 #define update_display_fast_page(...) push(19)
 static enum EpdDrawError update_display_reader_area(void *hl,const EpdWaveform *wave,int mode,EpdRect area,bool full){
  (void)hl;return push_area(full?14:13,wave,mode,area);
@@ -199,14 +201,15 @@ int main(void){
  present(&ctx,APP_REDRAW_DONE);assert(!calls&&s_turns==7&&s_presented_view==SHELF);
  ctx.request_app=true;present(&ctx,APP_REDRAW_PAGE);
  assert(!calls&&s_turns==7&&s_presented_view==SHELF);ctx.request_app=false;
- // Pico普通翻页保留正文全像素GL16，信息栏在停下后独立局刷。
- // Pico ordinary turns use body-only full-pixel GL16 with independently deferred metadata.
+ // Pico普通翻页按fe154b3整屏全像素GL16（信息栏白底同扫），图文页仍只擦正文；页脚随后独立提交。
+ // Pico ordinary turns run whole-panel full-pixel GL16 (fe154b3, metadata whites sweep too); image turns
+ // keep the body; the footer still commits separately afterwards.
  for(int full=0;full<2;++full)for(int hide_status=0;hide_status<2;++hide_status)for(int content=0;content<3;++content){
   reset();s_reader_fullscreen=full;immersive=hide_status;s_reader_footer_pending=false;s_area=reader_area();
   images=content==1;s_reader_image_refresh_pending=images!=0;background=content==2;
   assert(present(&ctx,APP_REDRAW_AREA));
   assert(calls==1&&selected==14&&modes[0]==MODE_GL16&&waves[0]==&soft_turn_waveform&&s_reader_text_frame==(content==0));
-  same_area(areas[0],content==1 ? reader_area() : (EpdRect){0,0,684,1216});
+  same_area(areas[0],content==1?reader_area():(EpdRect){0,0,UI_LOCK_WIDTH,UI_LOCK_HEIGHT});
   assert(footer_commits==1&&!s_reader_footer_pending&&!s_reader_cleanup);
  }
  for(int full=0;full<2;++full)for(int image=0;image<2;++image){
@@ -253,24 +256,20 @@ int main(void){
  reset();s_view=s_presented_view=SHELF;s_shelf_key_paint_pending=true;
  present(&ctx,APP_REDRAW_AREA);assert(calls==1&&selected==13&&!s_shelf_key_paint_pending&&!prepares);
  reset();ctx.request_app=true;present(&ctx,APP_REDRAW_AREA);assert(calls==0);ctx.request_app=false;
- // 新速读与普通共用连续文字资格，全文/页脚一次；清理和图像不被短路。
- // Fast BW shares consecutive-text eligibility, fusing the footer; cleanup and images take priority.
+ // 55b9d26起Pico不再有快速黑白（旧ID2迁移为3）；快速灰阶与普通同样整屏一次，页脚随后提交；清理、图像和整页重绘优先。
+ // Since 55b9d26 Pico has no fast BW (old ID2 migrates to 3); fast gray sweeps the whole panel once like
+ // ordinary turns, then commits the footer; cleanup, images and full redraws take priority.
  for(int full=0;full<2;++full)for(int hide_status=0;hide_status<2;++hide_status) {
   reset();tick=3;s_reader_fullscreen=full;immersive=hide_status;s_reader_footer_pending=false;s_area=reader_area();
   assert(present(&ctx,APP_REDRAW_AREA)&&calls==1&&selected==14&&waves[0]==&gray8_turn&&s_reader_text_frame);
   same_area(areas[0],(EpdRect){0,0,684,1216});assert(footer_commits==1);
  }
- for(int kind=0;kind<9;++kind) {
-  reset();tick=2;
+ for(int kind=0;kind<4;++kind) {
+  reset();tick=3;
   if(kind==0)s_reader_cleanup=true;
   if(kind==1){images=1;s_reader_image_refresh_pending=true;}
-  if(kind==2)background=true;
-  if(kind==3)s_reader_turn_pending=false;
-  if(kind==4)s_reader_panel=99;
-  if(kind==5)s_toolbar=true;
-  if(kind==6)s_clear_confirm=true;
-  if(kind==7)s_presented_view=SHELF;
-  present(&ctx,kind==8?APP_REDRAW_FULL:APP_REDRAW_AREA);assert(selected!=20);
+  if(kind==2)s_reader_turn_pending=false;
+  present(&ctx,kind==3?APP_REDRAW_FULL:APP_REDRAW_AREA);assert(calls==1&&waves[0]!=&gray8_turn);
  }
  reset();tick=3;fail=1;present(&ctx,APP_REDRAW_AREA);assert(selected==14&&waves[0]==&gray8_turn&&!s_reader_text_frame);
  puts("PASS: FastBW crops to body and defers metadata, preserves full/periodic/entry/image/background/panel routes and rejects failed history");

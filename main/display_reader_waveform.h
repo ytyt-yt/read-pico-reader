@@ -20,9 +20,14 @@ const EpdWaveform* display_reader_clear_water_waveform(void);
 /// Pico FastBW retains native DU; S31 retains the selected DU order, inserts four white-target phases before settling and aliases the batch mode.
 const EpdWaveform* display_reader_fast_text_waveform(void);
 /// 两板普通翻页分别派生本板波形：Pico等灰保持、变白补四相；S31沿Moku GL37补六相目标白。
-/// Ordinary uses board-native profiles: Pico holds equal grays and adds four changed-white phases; S31 retains Moku GL37 plus six white-target phases.
+/// 普通翻页使用各板波形。Pico 低残影文字翻页在定稿保持后追加两相推白及四相补黑。
+/// Ordinary turns use the board profile. Pico low-ghost text adds two white and four black phases after the settle holds.
 const EpdWaveform* display_reader_soft_turn_waveform(void);
 #if !KIIKO_BOARD_METALIO47
+/// Pico 插图页翻页：恢复 12 相整屏擦白，避免上一页残留在插图上（正文仍用 2 相）。
+/// Pico image-page turns: restore twelve whole-panel erase phases so illustrations do not retain
+/// the previous page; text turns keep their two phases.
+const EpdWaveform* display_reader_image_turn_waveform(void);
 /// Pico快速灰阶翻页：官方GRAY8 GL16 30相加4相整屏擦白；构造失败时回落到普通翻页波形。
 /// Pico fast-gray turns: official GRAY8 GL16 (30 phases) plus four whole-panel white phases; falls back to the ordinary turn.
 const EpdWaveform* display_reader_gray8_turn_waveform(void);

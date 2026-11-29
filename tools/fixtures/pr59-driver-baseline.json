@@ -246,9 +246,10 @@
       "reason": "User2026-11-09: align S31 displayed battery estimation/filter/wake reset to official v2.0.77; preserve charger control and Pico."
     },
     "boards/pico/src/main/display_reader_waveform.c": {
-      "sha256": "41f86ab189d382ea2c59c36526ebb7889b53963e5dfc13979fefd72fa2391e0f",
-      "source_commit": "827d5a706c7ee3a7a50951541852a513d400be96",
-      "reason": "RC110 waveform integration with fork Clear ripple support."
+      "sha256": "e4e4988e38d4022b692e86f4140c6654838f5d1c0f870175699cd0c1f6105749",
+      "baseline_revision": "fdeb21b707d4f6afa28fc2b2c6b7cbdb41d2bcb5",
+      "baseline_reason": "Merge the upstream Pico DC recovery and image-turn profiles with the fork Clear ripple and its display routes.",
+      "previous_expected_sha256": "41f86ab189d382ea2c59c36526ebb7889b53963e5dfc13979fefd72fa2391e0f"
     },
     "boards/metalio47/src/main/display_reader_waveform.c": {
       "sha256": "907fcc07c8e93dc5c03f1ca647b34adc618ad4f883885da232fd66c40dadbd1e",
@@ -321,9 +322,10 @@
       "source_commit": "ba3d09e0ba95d06d04149465964428be3c81e998"
     },
     "main/display_reader_waveform.h": {
-      "sha256": "6e5342fc4954f8fa14c2de87320dd07b07dad07db4d8a82fb52b705a4d62f2ed",
-      "source_commit": "827d5a706c7ee3a7a50951541852a513d400be96",
-      "reason": "RC110 waveform integration with fork Clear ripple support."
+      "sha256": "526232b45ce5420aa23fbcc40d5ee47ec8c7802bfd3c4aea0d2e98eb751bb299",
+      "baseline_revision": "fdeb21b707d4f6afa28fc2b2c6b7cbdb41d2bcb5",
+      "baseline_reason": "Merge the upstream Pico DC recovery and image-turn profiles with the fork Clear ripple and its display routes.",
+      "previous_expected_sha256": "6e5342fc4954f8fa14c2de87320dd07b07dad07db4d8a82fb52b705a4d62f2ed"
     },
     "components/epdiy/src/highlevel.c": {
       "sha256": "399f528f19175429b29a6566e6b3a990abea8a51db1859818a12a251f4de9880",
@@ -343,14 +345,16 @@
       "reason": "User2026-11-04 adopts S31 data-only zero-prefix DMA and CKV-high frame start from vendor2.0.74; retain clocks, pipeline, interrupts, power and Moku waveforms."
     },
     "main/display.h": {
-      "sha256": "3eae506be9f28439b0cc11dea702959667f49d3ddb1595043e5ff16f14d836c0",
-      "source_commit": "827d5a706c7ee3a7a50951541852a513d400be96",
-      "reason": "RC110 waveform integration with fork Clear ripple support."
+      "sha256": "764f3ba1c026a858bcaf0b182e7ff56c07f78850917f8ea4010b041d5d250bf4",
+      "baseline_revision": "fdeb21b707d4f6afa28fc2b2c6b7cbdb41d2bcb5",
+      "baseline_reason": "Merge the upstream Pico DC recovery and image-turn profiles with the fork Clear ripple and its display routes.",
+      "previous_expected_sha256": "3eae506be9f28439b0cc11dea702959667f49d3ddb1595043e5ff16f14d836c0"
     },
     "boards/pico/src/main/display.c": {
-      "sha256": "59e721bde254d7344ff03e5cced1ed1fc0a4cddcaf5db27df8de315178ecdcd0",
-      "source_commit": "827d5a706c7ee3a7a50951541852a513d400be96",
-      "reason": "RC110 waveform integration with fork Clear ripple support."
+      "sha256": "bb789a6201c83b15ac0c2716187927ccca681184237e6fd76ca3e2d7179d670b",
+      "baseline_revision": "fdeb21b707d4f6afa28fc2b2c6b7cbdb41d2bcb5",
+      "baseline_reason": "Merge the upstream Pico DC recovery and image-turn profiles with the fork Clear ripple and its display routes.",
+      "previous_expected_sha256": "59e721bde254d7344ff03e5cced1ed1fc0a4cddcaf5db27df8de315178ecdcd0"
     },
     "components/e0470_epaper_waveform/CMakeLists.txt": {
       "sha256": "595e9561dd93e7be298d3cd8372ae0e08024512bafd636513cc842fb105e5d1a",
@@ -474,9 +478,11 @@
       "reason": "RC110/RC118 upstream release driver and waveform integration."
     },
     "components/epdiy/src/epdiy.h": {
-      "sha256": "af5e65f5d0bb5af4574d9d39b68ad729cea760f29bc8d554368ddf482df2ca5b",
-      "source_commit": "eb67bd73d5a561d5e7dbd45f65bfed17aedf2615",
-      "reason": "Upstream S31 GL16, ripple and render integration at eb67bd7."
+      "sha256": "2fd33eb673d231e07d1fe58c50b75d5e11303f618efc291ec98ec6d998c2bb3c",
+      "baseline_revision": "f46c1b5786087cb013a162ac3c62ee5e9d119a4b",
+      "baseline_reason": "Pin the current merged driver baseline; retain original PR59 digests and explicit override history. User-approved PR113 adds compile-time-disabled timing declarations only.",
+      "validated_main_commit": "8c442e0f9ede8be280d809a2acf40e61730d6b5a",
+      "previous_expected_sha256": "cf0501dd6d001218eb81faf93c70cc13a8c68ac8f1c21c05c71ccf8bcdf29605"
     },
     "components/epdiy/src/output_common/render_context.h": {
       "sha256": "aeaeab5c291dfdbd124c89a21ac9b1a7b8f3b07ac9d5f3d83d711d15bafc0ecb",
@@ -497,6 +503,19 @@
       "sha256": "8f16af7ec1a451b6973f385b53a55a49ff9f2e4b9c625c91592ec6454cf5f93e",
       "source_commit": "827d5a706c7ee3a7a50951541852a513d400be96",
       "reason": "RC110/RC118 upstream release driver and waveform integration."
+    },
+    "boards/pico/src/components/epdiy/src/output_lcd/render_lcd.c": {
+      "sha256": "5553da4db8e9e0c6fbe4657f5d23e7ff776df94c538762b46d864db14607121c",
+      "user_decision": "2026-11-25: merge the screenshot-defined second batch while separating unaccepted automatic PCLK promotion from cover caching.",
+      "reason": "Retain safe-clock underrun recovery and cover-worker scan pause; remove only the clean-scan promotion policy/counter, preserving raw LUTs, pins, nominal scan timing and power/VCOM sequencing.",
+      "previous_expected_sha256": "3650a642db5803ce6c82b4fc73d3b170df6bf99d7392e81559616548f8d664a5"
+    },
+    "boards/pico/src/components/epdiy/src/render.c": {
+      "sha256": "77624b2fd4a87a181322a820ad4511ed3b6564aec64b2192f36c03c71a49289d",
+      "baseline_revision": "f46c1b5786087cb013a162ac3c62ee5e9d119a4b",
+      "baseline_reason": "Pin the current merged driver baseline; retain original PR59 digests and explicit override history. User-approved PR113 adds compile-time-disabled timing declarations only.",
+      "validated_main_commit": "8c442e0f9ede8be280d809a2acf40e61730d6b5a",
+      "previous_expected_sha256": "9411782c9bcb08d362184885793a0c185a6694afcabd53810177d20bbc597e1d"
     }
   }
 }
