@@ -36,7 +36,7 @@ static size_t heap_caps_get_free_size(unsigned caps){assert(caps==3);return budg
 static void *heap_caps_malloc(size_t n,unsigned caps){assert(caps==3);if(++allocations==fail_at)return NULL;return malloc(n);}
 static void heap_caps_free(void *p){free(p);}
 '''
-for name in ('cover_alloc', 'image_work_budget', 'luminance', 'scale_axis', 'scale_map', 'scale_next', 'bilinear4', 'book_cover_crop'):
+for name in ('cover_alloc', 'luminance', 'scale_axis', 'scale_map', 'scale_next', 'bilinear4', 'book_cover_crop'):
     unit += function(name, source) + '\n'
 # 适配器经 image_work_budget() 读取剩余 PSRAM；它只在 ESP_PLATFORM 下查询，这里打开以覆盖低内存失败。
 # The adapter reads free PSRAM through image_work_budget(), which only queries under ESP_PLATFORM; enable it to cover low-memory failure.
